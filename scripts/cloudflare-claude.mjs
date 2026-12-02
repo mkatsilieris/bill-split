@@ -51,7 +51,7 @@ if (args.includes('--remove')) {
   process.exit(0);
 }
 
-if (!apps.some((a) => a.domain === hostname)) fail(`No Access application protects ${hostname}; is the hostname right?`);
+if (!apps.some((a) => a.domain === hostname || a.domain === `${hostname}/api`)) fail(`No Access application protects ${hostname}; is the hostname right?`);
 if (app) step(`Access application "${app.name}" exists (${app.id})`);
 else {
   app = await cf('POST', `/accounts/${account}/access/apps`, {

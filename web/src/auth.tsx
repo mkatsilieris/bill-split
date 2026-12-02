@@ -152,8 +152,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 function AccessExpired() {
   return (
     <AuthShell
-      title="Η σύνδεση έληξε"
-      subtitle="Η σύνδεση μέσω Cloudflare λήγει κάθε 30 μέρες ή μετά από αποσύνδεση. Συνδέσου ξανά με το email σου."
+      title="Σύνδεση"
+      subtitle="Συνδέσου με το email σου μέσω Cloudflare. Η σύνδεση κρατά 30 μέρες, οπότε θα το ξαναδείς μετά από αυτές ή μετά από αποσύνδεση."
     >
       <button type="button" className="btn btn-primary btn-block" onClick={signInThroughAccess}>
         Σύνδεση

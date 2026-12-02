@@ -14,7 +14,7 @@ $base = "https://api.cloudflare.com/client/v4/accounts/$AccountId/access"
 $headers = @{ Authorization = "Bearer $env:CLOUDFLARE_API_TOKEN"; "Content-Type" = "application/json" }
 
 $apps = (Invoke-RestMethod -Uri "$base/apps" -Headers $headers).result
-$app = $apps | Where-Object { $_.domain -eq $Hostname } | Select-Object -First 1
+$app = $apps | Where-Object { $_.domain -eq $Hostname -or $_.domain -eq "$Hostname/api" } | Select-Object -First 1
 if (-not $app) { throw "No Access application found for $Hostname" }
 
 $policies = (Invoke-RestMethod -Uri "$base/apps/$($app.id)/policies" -Headers $headers).result
