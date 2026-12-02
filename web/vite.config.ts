@@ -24,8 +24,11 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // never cache API responses in the service worker
-        navigateFallbackDenylist: [/^\/api\//],
+        // Navigations the cached index.html must never answer: the API (incl. /api/auth/access/return,
+        // the way through the Cloudflare Access login) and Cloudflare's own /cdn-cgi/ pages, where
+        // Access sets its cookie after the login (/cdn-cgi/access/authorized) and ends the session
+        // (/cdn-cgi/access/logout). Answered from the cache, neither would ever happen.
+        navigateFallbackDenylist: [/^\/api\//, /^\/cdn-cgi\//],
         globPatterns: ['**/*.{js,css,html,png,svg,ico}'],
         // push / notificationclick handlers (public/push-sw.js)
         importScripts: ['push-sw.js'],

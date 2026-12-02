@@ -8,6 +8,7 @@ import { HttpError, badRequest, notFound } from '../errors.js';
 import { sendPasswordReset } from '../mail.js';
 import { config } from '../config.js';
 import { accessEmail, accessEnabled, nameFromEmail } from '../access.js';
+import { safeReturnPath } from '../lib/returnpath.js';
 
 export const authRouter = Router();
 
@@ -80,6 +81,17 @@ authRouter.post('/access', async (req, res) => {
   }
   req.log.info({ user: user.id, email }, 'login ok via cloudflare access');
   res.json({ token: signToken(user), user: publicUser(user) });
+});
+
+/**
+ * Return point after the Cloudflare Access login. When the Access session runs out, Access answers
+ * the app's API calls with a redirect to its login page, which fetch() cannot follow. The app then
+ * sends the whole page here (/api/ is never served from the service worker's cache), so Access shows
+ * its login first, and after it this sends the browser back to the page it came from.
+ */
+authRouter.get('/access/return', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.redirect(302, safeReturnPath(req.query.to));
 });
 
 authRouter.post('/forgot', async (req, res) => {

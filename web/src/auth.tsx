@@ -1,6 +1,16 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, getToken, setToken } from './api';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  ACCESS_EXPIRED_EVENT,
+  AccessExpiredError,
+  ApiError,
+  api,
+  getToken,
+  setToken,
+  setTokenRenewer,
+  signInThroughAccess,
+} from './api';
 import { forgetPushDevice, resyncPush } from './push';
+import { AuthShell } from './pages/AuthShell';
 import type { User } from './types';
 
 interface AuthState {
@@ -40,6 +50,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [viaAccess, setViaAccess] = useState<boolean>(() => Boolean(getToken()) && readViaAccess());
+  // Cloudflare Access turned a call away: its 30-day session ran out (see api.ts).
+  const [accessExpired, setAccessExpired] = useState(false);
+  // While boot() runs it deals with a rejected token itself (it falls back to /auth/access).
+  const booting = useRef(true);
+
+  useEffect(() => {
+    const onExpired = () => setAccessExpired(true);
+    window.addEventListener(ACCESS_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(ACCESS_EXPIRED_EVENT, onExpired);
+  }, []);
 
   useEffect(() => {
     async function boot() {
@@ -48,7 +68,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const r = await api<{ user: User }>('/auth/me');
           setUser(r.user);
           return;
-        } catch {
+        } catch (err) {
+          // Turned away by Cloudflare Access, not by our API: keep the token for after its login.
+          if (err instanceof AccessExpiredError) return;
+          // Only our API's 401 means the token is bad (api() has already dropped it then). Offline
+          // or a server error: keep it for the next launch.
+          if (!(err instanceof ApiError && err.status === 401)) return;
           setToken(null);
         }
       }
@@ -63,10 +88,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setViaAccess(true);
         setUser(r.user);
       } catch {
-        /* not behind Access, or not allowed: show the login form */
+        /* not behind Access, not allowed (login form), or its session ran out (that screen shows) */
       }
     }
-    boot().finally(() => setLoading(false));
+    boot().finally(() => {
+      booting.current = false;
+      setLoading(false);
+    });
+  }, []);
+
+  // When the API turns our token away (it expires after 30 days), a session opened through
+  // Cloudflare Access gets a new one from the Access assertion instead of a login form the person
+  // may have no password for. api() then sends the failed request again.
+  useEffect(() => {
+    setTokenRenewer(async () => {
+      if (booting.current || !readViaAccess()) return false;
+      const r = await api<{ token: string; user: User }>('/auth/access', { method: 'POST', noRenew: true });
+      setToken(r.token);
+      setUser(r.user);
+      return true;
+    });
+    return () => setTokenRenewer(null);
   }, []);
 
   const userId = user?.id;
@@ -101,7 +143,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({ user, loading, viaAccess, login, logout, setUser }),
     [user, loading, viaAccess, login, logout],
   );
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>{accessExpired ? <AccessExpired /> : children}</AuthContext.Provider>
+  );
+}
+
+/** Shown instead of the app once the Cloudflare Access session has run out: one tap to its login and back. */
+function AccessExpired() {
+  return (
+    <AuthShell
+      title="Η σύνδεση έληξε"
+      subtitle="Η σύνδεση μέσω Cloudflare λήγει κάθε 30 μέρες ή μετά από αποσύνδεση. Συνδέσου ξανά με το email σου."
+    >
+      <button type="button" className="btn btn-primary btn-block" onClick={signInThroughAccess}>
+        Σύνδεση
+      </button>
+    </AuthShell>
+  );
 }
 
 export function useAuth(): AuthState {
