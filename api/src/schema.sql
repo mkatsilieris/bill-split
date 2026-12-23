@@ -2,9 +2,11 @@
 
 -- Search that ignores case, accents (Σούπερ = σουπερ = ΣΟΥΠΕΡ) and the final sigma.
 CREATE EXTENSION IF NOT EXISTS unaccent;
+-- unaccent with its schema: a pg_dump is restored with an empty search_path, and the index that uses
+-- this function could not be built without it.
 CREATE OR REPLACE FUNCTION search_norm(text) RETURNS text
   LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
-  AS $$ SELECT translate(lower(unaccent('unaccent', $1)), 'ς', 'σ') $$;
+  AS $$ SELECT translate(lower(public.unaccent('public.unaccent'::regdictionary, $1)), 'ς', 'σ') $$;
 
 CREATE TABLE IF NOT EXISTS users (
   id            SERIAL PRIMARY KEY,
