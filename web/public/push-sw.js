@@ -13,6 +13,9 @@ self.addEventListener('push', (event) => {
       body: data.body || '',
       icon: '/icon-192.png',
       tag: data.tag,
+      // Without this, a message with the tag of one still on the screen replaces it silently.
+      // Only with a tag: renotify without one is an error.
+      renotify: Boolean(data.tag),
       lang: 'el',
       data: { url: data.url || '/' },
     }),

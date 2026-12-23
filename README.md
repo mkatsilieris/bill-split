@@ -76,6 +76,9 @@ docker compose exec db pg_dump -U billsplit billsplit > backup.sql   # backup
 docker compose down               # στοπ (τα δεδομένα μένουν στο volume pgdata)
 ```
 
+Το αυτόματο ημερήσιο backup από το Pi στον υπολογιστή το κάνει το `scripts/backup-pi.ps1` του repo
+`homelab-notes`, με την εντολή `ssh billsplit-pi backup`.
+
 ### Logs
 
 Όλα τα containers γράφουν στο stdout και το docker τα κρατάει με rotation (5 αρχεία x 10 MB ανά

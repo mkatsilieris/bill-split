@@ -69,7 +69,8 @@ services:
   # Cloudflare Tunnel: publishes the web container as https://<hostname> without opening
   # router ports. Only started when COMPOSE_PROFILES=internet is set in .env.
   tunnel:
-    image: cloudflare/cloudflared:latest
+    # A fixed version: a deploy never pulls "latest" again. To update, change the number and deploy.
+    image: cloudflare/cloudflared:2026.12.2
     profiles: [internet]
     restart: unless-stopped
     logging: *logging
